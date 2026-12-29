@@ -1,0 +1,279 @@
+# AI-to-AI Structured Context & Architecture Contract for Marble Run Maker (MRM)
+# Purpose: Lossless technical handoff between AI agents (Antigravity, Codex, Swarm workers)
+# Format: Strict YAML 1.2 (machine-parseable + LLM-native)
+
+schema_version: "1.0.0"
+updated_at: "2026-12-13T19:53:54+08:00"
+project:
+  name: "Marble Run Maker Rebuild (MRM)"
+  workspace_skeleton: "/home/test/maeble_run_maker"
+  docs_dir: "/home/test/MRM"
+  reference_site: "https://marblerunmaker.com/"
+  crawl_coverage:
+    html_pages: 59
+    linked_assets: 41
+    verified_samples:
+      - "contraption/build/MRMscene.txt"
+      - "track/create-profile/Y-full-scene.txt"
+      - "contraption/database/ferris-wheel-contraption.txt"
+      - "contraption/database/batch-releaser-contraption.txt"
+      - "contraption/database/bucket-chain-contraption.txt"
+      - "contraption/database/ball-sorter-contraption.txt"
+      - "contraption/database/nested-lifter-contraption.txt"
+  consensus_agents: ["antigravity", "codex"]
+
+architecture_decisions:
+  - id: "ADR-001"
+    status: "ACCEPTED"
+    decision: "Build as a C++20 standalone application; treat Blender strictly as an external modeling/rendering companion via STL/glTF bridge."
+    rejected_alternative: "Blender Add-on as primary host"
+    rationale:
+      - "Requires infinite real-time interactive simulation with dynamic spawn/kill/rekindle (incompatible with Blender frame-cached Rigid Body World)."
+      - "Requires per-step physics contact callbacks for color/type/contraption triggers (not exposed natively in bpy)."
+      - "Requires 1500+ nominal / 5000 stress dynamic bodies at >=60 FPS."
+      - "Requires dedicated left-hand single-key modal editing UX without Blender keymap collisions."
+      - "Avoids GPL propagation constraints on bpy add-ons and Blender major-version API churn."
+    switch_to_blender_only_if:
+      - "Primary users are Blender artists."
+      - "Primary output is offline Cycles/Eevee rendering."
+      - "Real-time 1500-5000 dynamic object interaction and standalone distribution are NOT required."
+
+  - id: "ADR-002"
+    status: "ACCEPTED"
+    decision: "Unified 6-DOF rigid body simulation via Jolt Physics + 3 auxiliary layers (Geometry Compiler, Deferred Semantic Event Queue, Kinematic Sensor/CCD policy)."
+    rejected_alternative: "Dual-mode hybrid solver (custom spline-guided physics + rigid body handoff)"
+    rationale:
+      - "Emergent mechanics (fast balls jumping unbanked turns, discontinuous profile size-sorting, box tumbling/stacking, moving spiral lifters) require continuous 6-DOF contact."
+      - "Eliminates unstable state-transition bugs between spline mode and rigid-body mode."
+      - "Jolt natively provides multi-threaded Update(), ContactListener, mRelativeLinearSurfaceVelocity, LinearCast CCD, and CROSS_PLATFORM_DETERMINISTIC."
+
+  - id: "ADR-003"
+    status: "ACCEPTED"
+    decision: "Dual-layer persistence: versioned .mrm (Scene IR JSON + optional binary cache) as authoritative format, plus strict legacy MRMscene/Contraption DSL importer and clipboard exchange."
+    rationale:
+      - "Decouples clean internal architecture from brittle pipe/caret legacy strings."
+      - "Enables all 12 official Database contraptions and sample scenes to run as automated Golden Tests."
+      - "Preserves frictionless plain-text clipboard sharing UX."
+
+  - id: "ADR-004"
+    status: "ACCEPTED"
+    decision: "Converge window/render/UI stack to SDL3 + bgfx + Dear ImGui."
+    rationale:
+      - "Single cross-platform rendering abstraction (OpenGL/Vulkan/Metal/D3D) without maintaining parallel OpenGL and bgfx backends."
+      - "All core dependencies use permissive licenses (MIT / zlib / BSD-2-Clause)."
+
+hard_invariants:
+  - id: "INV-01"
+    rule: "Jolt Physics is the sole authoritative owner of 6-DOF transform state during simulation."
+  - id: "INV-02"
+    rule: "NEVER mutate physics bodies, spawn/destroy objects, or modify scene state inside Jolt ContactListener callbacks. Push immutable events to a thread-safe DeferredEventQueue and drain deterministically on the main simulation thread after PhysicsSystem::Update()."
+  - id: "INV-03"
+    rule: "NEVER use raw dynamic concave MeshShape for moving complex contraptions (e.g., spiral lifters, imported STL). Compile moving concave geometry via convex decomposition into CompoundShape and separate RenderMesh from CollisionProxy."
+  - id: "INV-04"
+    rule: "Thicken 0-thickness track profile faces and 2-point contraption planes when compiling collision geometry to prevent tunneling and edge-snagging."
+  - id: "INV-05"
+    rule: "Use Kinematic Sensors (not static-only sensors) for Triggers so sleeping dynamic bodies and fast-moving bodies are reliably detected; pair with explicit wake policy."
+  - id: "INV-06"
+    rule: "All parsers (legacy MRMscene, Contraption DSL, STL, .mrm) MUST enforce strict bounds (max payload bytes, max objects, max vertices, max rekindlecount, std::isfinite checks) and NEVER execute arbitrary code or shell commands."
+  - id: "INV-07"
+    rule: "Normalize coordinate frames at the import boundary: legacy Contraption DSL is Z-up while legacy MRMscene world space is Y-up. Internal Scene IR must use one canonical right-handed coordinate convention."
+  - id: "INV-08"
+    rule: "Deterministic replay requires fixed timestep, Jolt CROSS_PLATFORM_DETERMINISTIC, deterministic event queue sorting, and seeded PRNG per generator."
+
+tech_stack:
+  language: "C++20"
+  build_system: "CMake >= 3.20"
+  physics:
+    library: "JoltPhysics"
+    license: "MIT"
+    required_features:
+      - "CROSS_PLATFORM_DETERMINISTIC"
+      - "ContactListener (mRelativeLinearSurfaceVelocity)"
+      - "EMotionQuality::LinearCast"
+      - "Kinematic Sensors"
+      - "CompoundShape + MeshShape"
+  window_input_clipboard:
+    library: "SDL3"
+    license: "zlib"
+  rendering:
+    library: "bgfx"
+    license: "BSD-2-Clause"
+    notes: "Use GPU instancing for marbles/boxes; OpenGL/Vulkan on Linux/Windows, Metal on macOS."
+  ui:
+    library: "Dear ImGui"
+    license: "MIT"
+  convex_decomposition:
+    candidates: ["V-HACD", "CoACD"]
+    license: "BSD / MIT"
+  asset_io:
+    stl: "Custom ASCII+Binary STL reader/writer (with clipboard export)"
+    gltf: "cgltf or tinygltf (MIT)"
+  external_companion:
+    tool: "Blender"
+    integration: "Optional export/import helper addon (STL/glTF, 1m == 1 MRM grid unit, 1m x 1m even-integer connection ports)"
+
+functional_modules:
+  M01_editor_core:
+    capabilities:
+      - "Live edit-while-simulating 3D viewport (play/pause/reset, clear moving balls/boxes)"
+      - "Selection: single, shift-multi, marquee box, deselect, select-by-type"
+      - "Numeric groups 1..9 persisted in scene"
+      - "Duplicate selected objects above original (C)"
+      - "Saved custom camera slots (pos + quat) + main camera"
+      - "Undo/Redo command stack"
+      - "Graphics options: fullscreen, quality, VSync, FPS overlay, UI scale"
+    hotkey_conflict_fix:
+      legacy_bug: "Key 'S' collided between main 'Select...' and graphics 'Show/Hide FPS'."
+      resolution: "Keep top-level 'S' for Select; place graphics toggles under 'OG*' chord (OGF fullscreen, OGV vsync, OGS FPS)."
+
+  M02_generators_and_killers:
+    ball_generator:
+      params: ["position", "turned_on", "unlimited", "count", "seconds_per_item", "size", "color_mode(fixed|random|size_mapped)"]
+    box_generator:
+      params: ["position", "turned_on", "unlimited", "count", "seconds_per_item", "size(5 presets+custom)", "color(7 presets|random|size_mapped)"]
+    killer:
+      behavior: "Sensor body destroying balls and/or boxes via deferred event queue; plus global out-of-world kill plane."
+
+  M03_tracks_and_conveyors:
+    entity_types: ["track (static, low friction)", "treadmill (conveyor, surface tangential velocity)"]
+    params: ["start_pos", "finish_pos", "start_width", "finish_width", "start_orientation(H|V)", "finish_orientation(H|V)", "sections(smooth/rough)", "cross_section"]
+    editing_ops:
+      - "Continuous mouse draw + seamless switch to arrow-key/height fine mode + Esc cancel"
+      - "Match height (M), Flip orientation (F), Extend (E), Higher/Lower (H/L)"
+      - "Endcap auto-connect (inherits height, width, orientation)"
+      - "Joint endcap adjust (edits both connected tracks) vs independent A (start) / Z (end) edit"
+      - "Independent side walls (W): deletable individually, stackable via Copy"
+
+  M04_track_profiles:
+    format: "grid_size, x0,y0,x1,y1, x2,y2,x3,y3, ..."
+    properties: ["supports continuous and discontinuous segments", "arbitrary positive grid_size", "scales with track width(t)"]
+    ops: ["New/Edit (OTN)", "Capture (OTC)", "Apply (OTA)", "Display Built-in Samples (OTD)", "Invert Mirror (x' = G - x)"]
+
+  M05_motors_and_lifters:
+    motor:
+      attached_to: "straight or curved tracks"
+      params: ["enabled", "reversed", "cogs", "frequency"]
+    stairstep_lifter:
+      params: ["width", "steps", "height", "rotation"]
+    vertical_lifter:
+      params: ["width", "steps", "step_spacing", "frequency", "dump_direction", "rotation"]
+
+  M06_contraption_dsl_and_vm:
+    header: "contraption"
+    part_fields:
+      name: "string (unique within contraption)"
+      type: "track (default) | trigger"
+      activationmethod: "autostart (default) | trigger"
+      shape:
+        - "2-point axis-aligned rect: x1,y1[,z1] to x2,y2[,z2] (omitted z defaults to 0)"
+        - "3-point triangle: p1 to p2 to p3 (used by STL import)"
+        - "4-point quad: p1 to p2 to p3 to p4"
+      triggerthisname: "target part name"
+      triggeredby: "comma-separated selectors: ball | box | <color> ball | <color> box | contraption (default: ball, box)"
+    movement_ops:
+      slide:
+        params: ["direction(up|down|north|south|east|west|dx,dy,dz)", "speed", "distance"]
+      rotate:
+        params: ["origin(x,y,z)", "axis(ax,ay,az)", "angle(deg)", "rotationspeed(deg_per_frame_or_sec_normalized)"]
+      pause:
+        params: ["time(sec)"]
+      rekindle:
+        params: ["rekindlecount(int)"]
+        semantics: "Spawn fresh clone of part at initial pose when first reaching this op, up to rekindlecount total clones; parent continues remaining ops."
+      lifecycle_modes: ["loop_continuous", "reset_to_origin", "one_time_hold", "destroy_on_end"]
+
+  M07_persistence_and_interop:
+    primary_format: ".mrm (versioned JSON Scene IR) + optional .mrmb binary cache"
+    legacy_importers:
+      - "beginscene|object:...|endscene (MRMscene.txt / OSI clipboard)"
+      - "Contraption plain-text DSL (P / OPI clipboard; '^' line-delimited buildstring in scenes)"
+    exporters:
+      - "Scene to clipboard (OSE) and .mrm file"
+      - "Contraption to clipboard (OPE)"
+      - "Selected tracks/conveyors as ASCII STL to clipboard (OTL) or .stl file"
+    parser_safety_limits:
+      max_input_bytes: 16777216
+      max_objects: 50000
+      max_rekindle_count: 1000
+      max_vertices_per_mesh: 500000
+      reject_non_finite_floats: true
+
+physics_contract:
+  timestep_hz: 60
+  collision_steps: 2
+  performance_targets:
+    nominal_dynamic_bodies: 1500
+    stress_dynamic_bodies: 5000
+    target_fps_nominal: 60
+  conveyor_mechanism: "Set ContactSettings.mRelativeLinearSurfaceVelocity along local track tangent inside ContactListener."
+  trigger_mechanism: "Kinematic Sensor + DeferredEventQueue filtering body UserData (kind, color_id, contraption_id)."
+  ccd_policy:
+    balls: "LinearCast enabled"
+    fast_rotators: "Convex proxy + increased collision steps + optional shape cast"
+  event_ordering: "Sort deferred events by (tick, sensor_uuid, other_uuid, event_type) before main-thread dispatch."
+
+legacy_scene_schema_observed:
+  envelope: "beginscene|<record>|<record>|...|endscene"
+  record_delimiter: "|"
+  field_delimiter: ";"
+  key_value_delimiter: ":"
+  embedded_contraption_newline: "^"
+  known_object_types:
+    - "track"
+    - "treadmill"
+    - "ball"
+    - "box"
+    - "contraption"
+    - "customcamera"
+    - "maincamera"
+
+golden_test_suite:
+  - {id: "GT-01", sample: "ball-sorter", verifies: ["color trigger", "slide"]}
+  - {id: "GT-02", sample: "box-flipper", verifies: ["box color trigger", "rotate"]}
+  - {id: "GT-03", sample: "ferris-wheel", verifies: ["rotate", "rekindlecount=34"]}
+  - {id: "GT-04", sample: "bullet-puncher", verifies: ["high-speed slide", "CCD"]}
+  - {id: "GT-05", sample: "ball-color-sorter", verifies: ["compact rotating sorter"]}
+  - {id: "GT-06", sample: "rotating-feeder", verifies: ["rotate + pause cadence"]}
+  - {id: "GT-07", sample: "paddle-sorter", verifies: ["fast-ball trigger timing"]}
+  - {id: "GT-08", sample: "drop-bottom-sorter", verifies: ["sliding floor release"]}
+  - {id: "GT-09", sample: "bucket-chain", verifies: ["multi-segment slide+rotate", "rekindle"]}
+  - {id: "GT-10", sample: "batch-releaser", verifies: ["multi-trigger coordination"]}
+  - {id: "GT-11", sample: "paddle-box-chain / MRMscene.txt", verifies: ["daisy-chained box lifters", "legacy scene import"]}
+  - {id: "GT-12", sample: "nested-lifter", verifies: ["multi-stage handoff"]}
+  - {id: "GT-13", sample: "Y-full-scene.txt", verifies: ["discontinuous 2D profile", "variable track width", "curved track motor"]}
+  - {id: "GT-14", sample: "spiral-lifter + pinball", verifies: ["STL import", "convex decomposition", "1500-ball throughput", "high-speed bumper"]}
+
+roadmap_dag:
+  P0_spike:
+    duration_weeks: "2-4"
+    depends_on: []
+    deliverables:
+      - "Jolt 1500/5000-ball benchmark (free-fall + stacked pile)"
+      - "CCD thin-track & fast-bumper verification"
+      - "Moving convex-decomposed spiral lifter test"
+      - "Conveyor mRelativeLinearSurfaceVelocity test"
+      - "Kinematic sensor wake/sleep + multi-threaded DeferredEventQueue test"
+      - "Legacy parser prototype for all 12 official contraptions"
+      - "Cross-platform deterministic replay verification"
+    exit_gate: "All 7 spike benchmarks and invariants pass."
+  P1_core_sim:
+    duration_months: "2-3"
+    depends_on: ["P0_spike"]
+    deliverables: ["mrm v1 Scene IR", "Legacy MRMscene/DSL parser", "Jolt sim loop", "Ball/Box/Track/Conveyor/Killer", "SDL3+bgfx+ImGui viewer"]
+  P2_tracks_and_contraptions:
+    duration_months: "3-5"
+    depends_on: ["P1_core_sim"]
+    deliverables: ["2D profile sweep + thickening", "Endcap auto-connect & A/Z/joint adjust", "Walls + mouse/keyboard hybrid draw", "Contraption VM + Triggers + Rekindle"]
+  P3_editor_mvp:
+    duration_months: "3-5"
+    depends_on: ["P2_tracks_and_contraptions"]
+    deliverables: ["Motors + Stairstep/Vertical Lifters", "Groups 1-9 + Copy + Cameras + Undo/Redo", "Conflict-free hotkeys + Clipboard OSE/OSI/OPE/OPI"]
+  P4_interop_and_release:
+    duration_months: "6-12"
+    depends_on: ["P3_editor_mvp"]
+    deliverables: ["STL/glTF I/O + OTL clipboard STL", "Blender companion bridge", "Headless CI running GT-01..GT-14", "Visual polish + installers + license NOTICE"]
+
+ai_handoff_protocol:
+  how_to_reference: "Cite ADR-xxx, INV-xx, Mxx, and GT-xx IDs in briefs, code comments, and PR summaries."
+  swarm_sharding_hint: "Parallelize cleanly by disjoint modules: physics_core/, geometry_compiler/, dsl_parser/, scene_ir/, renderer/, editor_ui/, tests/golden/."
+  required_before_adr_change: "Any AI proposing to relax INV-01..INV-08 or reverse ADR-001..ADR-004 must run a benchmark or failing test proving the change is strictly necessary."

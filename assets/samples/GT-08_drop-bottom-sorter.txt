@@ -1,0 +1,4 @@
+contraption
+name: dbs
+shape: 0,0,0 to 2,2,0
+slide: direction>south speed>15 distance>2

@@ -1,0 +1,5 @@
+contraption
+name: rf
+shape: 0,0,0 to 2,0.5,0
+rotate: origin>0,0,0 axis>0,1,0 angle>90 rotationspeed>60
+pause: time>0.5

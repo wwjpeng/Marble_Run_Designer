@@ -1,0 +1,14 @@
+contraption
+name: sensor_white
+type: trigger
+activationmethod: autostart
+triggerthisname: diverter
+triggeredby: white ball
+shape: 0,0,0 to 1,1,1
+name: diverter
+type: track
+activationmethod: trigger
+shape: 0,0,0 to 2,0.2,1
+slide: direction>east speed>10 distance>2
+pause: time>0.5
+slide: direction>west speed>10 distance>2

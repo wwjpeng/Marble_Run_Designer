@@ -1,0 +1,4 @@
+contraption
+name: bcs
+shape: 0,0,0 to 1,1,1
+rotate: origin>0,0,0 axis>0,0,1 angle>45 rotationspeed>90

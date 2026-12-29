@@ -1,0 +1,7 @@
+contraption
+name: puncher
+type: track
+activationmethod: autostart
+shape: 0,0,0 to 1,1,1
+slide: direction>north speed>40 distance>3
+slide: direction>south speed>20 distance>3

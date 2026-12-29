@@ -1,0 +1,4 @@
+contraption
+name: bumper
+shape: 0,0,0 to 1,1,1
+rotate: origin>0,0,0 axis>0,1,0 angle>360 rotationspeed>720

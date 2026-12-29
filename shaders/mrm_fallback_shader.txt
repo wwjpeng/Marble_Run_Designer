@@ -1,0 +1,21 @@
+MRM fallback shader description (portable/no-op path)
+
+instance_abi:
+  stride_bytes = 64
+  layout = model_mat4 (16 float32 values), rgba_albedo (4 float32 values)
+  ball_and_box_batches = separate, contiguous, zero-based instance ranges
+
+The headless renderer does not create a graphics context. A real backend may
+use this text as a safe shader source fallback when compiled shader binaries
+are unavailable:
+
+vertex:  position = view_projection * model * vec4(position, 1)
+fragment: color = albedo * (0.28 + 0.72 * max(dot(normal, key_light), 0))
+          + emissive; alpha = clamp(alpha, 0, 1)
+conveyor: uv.x += signed_tangent_velocity * time
+palette:  E63946 F77F00 FFD166 2A9D8F 2563EB F1F5F9 8B5CF6
+materials: marble(0.15,0.12,0.25-rim) box(0,0.58)
+           track(0.35,0.48) wall(0.50,0.42) belt(0,0.85)
+           steel(0.70,0.32)
+debug:    axes X=EF4444 Y=22C55E Z=3B82F6 selected=38BDF8 snap=4ADE80
+validation: headless Noop accepts the same batch ranges and counts draw lists

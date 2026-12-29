@@ -1,0 +1,14 @@
+contraption
+name: box_sensor
+type: trigger
+activationmethod: autostart
+triggerthisname: flipper
+triggeredby: red box
+shape: 0,0,0 to 1,1,1
+name: flipper
+type: track
+activationmethod: trigger
+shape: 0,0,0 to 3,1,0
+rotate: origin>0,0,0 axis>0,1,0 angle>90 rotationspeed>180
+pause: time>0.25
+rotate: origin>0,0,0 axis>0,1,0 angle>-90 rotationspeed>180

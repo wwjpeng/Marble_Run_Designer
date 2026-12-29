@@ -1,0 +1,2 @@
+# Discontinuous 2D profile + variable width + curved motor sample (GT-13)
+beginscene|object:ball;position:1.2,11.2,0;size:0.3;secondsperitem:0.8;color:red|object:track;startpos:0,10,0;finishpos:20,2,0;startwidth:1.0;finishwidth:2.5;sections:24;profile:10,0,4,2,0,2,0,8,0,8,0,10,4;walls:both;motor:1;cogs:6;frequency:0.2|endscene

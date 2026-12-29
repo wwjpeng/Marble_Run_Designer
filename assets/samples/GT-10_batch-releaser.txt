@@ -1,0 +1,9 @@
+contraption
+name: br
+type: trigger
+triggerthisname: tilter
+shape: 0,0,0 to 1,1,1
+name: tilter
+activationmethod: trigger
+shape: 0,0,0 to 3,1,0
+rotate: origin>0,0,0 axis>1,0,0 angle>30 rotationspeed>60

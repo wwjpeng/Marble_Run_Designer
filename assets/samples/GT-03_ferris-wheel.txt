@@ -1,0 +1,8 @@
+contraption
+name: wheel_bucket
+type: track
+activationmethod: autostart
+shape: 4,0,0 to 5,1,0
+rotate: origin>0,0,0 axis>0,1,0 angle>10 rotationspeed>30
+rekindle: rekindlecount>34
+rotate: origin>0,0,0 axis>0,1,0 angle>350 rotationspeed>30

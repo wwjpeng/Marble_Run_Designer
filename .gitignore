@@ -1,0 +1,29 @@
+# Build directories
+build*/
+cmake-build-*/
+out/
+.local_sysroot/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+imgui.ini
+__pycache__/
+*.py[cod]
+
+# Local personal notes / sensitive files
+20261229_wifi_pw
+20261229_gemini_swam
+*_pw
+.env
+.credentials/
+
+# CMake / FetchContent
+_deps/
+CMakeCache.txt
+CMakeFiles/
+Testing/
+CTestTestfile.cmake

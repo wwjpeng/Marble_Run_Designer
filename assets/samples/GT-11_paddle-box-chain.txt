@@ -1,0 +1,4 @@
+contraption
+name: pbc
+shape: 0,0,0 to 2,1,0
+slide: direction>up speed>4 distance>3
